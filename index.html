@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upload Speed Tester</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0;
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  }
+  .container { max-width: 520px; width: 100%; padding: 20px; }
+  h1 { text-align: center; font-size: 1.6rem; margin-bottom: 8px; color: #38bdf8; }
+  .subtitle { text-align: center; color: #64748b; font-size: 0.85rem; margin-bottom: 28px; }
+
+  .dropzone {
+    border: 2px dashed #334155; border-radius: 16px; padding: 48px 24px;
+    text-align: center; cursor: pointer; transition: all 0.2s;
+    background: #1e293b;
+  }
+  .dropzone:hover, .dropzone.drag-over {
+    border-color: #38bdf8; background: #1e3a5f;
+  }
+  .dropzone-icon { font-size: 3rem; margin-bottom: 12px; }
+  .dropzone-text { color: #94a3b8; }
+  .dropzone-text strong { color: #38bdf8; }
+
+  input[type="file"] { display: none; }
+
+  .progress-wrap {
+    margin-top: 24px; display: none;
+  }
+  .progress-wrap.active { display: block; }
+  .file-info { font-size: 0.85rem; color: #94a3b8; margin-bottom: 8px; word-break: break-all; }
+  .progress-bar {
+    width: 100%; height: 28px; background: #1e293b; border-radius: 14px; overflow: hidden;
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+    border-radius: 14px; transition: width 0.15s; width: 0%;
+  }
+  .progress-text {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 0.8rem; font-weight: 600; color: #fff;
+  }
+
+  .results {
+    margin-top: 24px; display: none; background: #1e293b;
+    border-radius: 12px; padding: 20px;
+  }
+  .results.active { display: block; }
+  .results h3 { color: #22c55e; margin-bottom: 14px; font-size: 1rem; }
+  .stat-row { display: flex; justify-content: space-between; padding: 6px 0;
+    border-bottom: 1px solid #334155; font-size: 0.9rem; }
+  .stat-row:last-child { border: none; }
+  .stat-label { color: #94a3b8; }
+  .stat-value { color: #f1f5f9; font-weight: 600; }
+  .stat-value.speed { color: #38bdf8; font-size: 1.1rem; }
+
+  .error-msg { margin-top: 16px; color: #f87171; text-align: center; display: none; }
+  .error-msg.active { display: block; }
+
+  .reset-btn {
+    margin-top: 16px; width: 100%; padding: 12px; background: #334155;
+    color: #e2e8f0; border: none; border-radius: 8px; cursor: pointer;
+    font-size: 0.9rem; display: none;
+  }
+  .reset-btn.active { display: block; }
+  .reset-btn:hover { background: #475569; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>⬆️ Upload speed tester Rifki uhuy uhuy</h1>
+  <p class="subtitle">aku kapten kaka dev dan chiev — measures your upload speed</p>
+
+  <div class="dropzone" id="dropzone">
+    <div class="dropzone-icon">📁</div>
+    <p class="dropzone-text">Drag & drop file here<br>or <strong>click to browse</strong></p>
+  </div>
+  <input type="file" id="fileInput">
+
+  <div class="progress-wrap" id="progressWrap">
+    <p class="file-info" id="fileInfo"></p>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+      <span class="progress-text" id="progressText">0%</span>
+    </div>
+  </div>
+
+  <div class="results" id="results">
+    <h3>✅ Upload Complete</h3>
+    <div class="stat-row">
+      <span class="stat-label">File Size</span>
+      <span class="stat-value" id="resSize">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Time</span>
+      <span class="stat-value" id="resTime">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Speed</span>
+      <span class="stat-value speed" id="resSpeed">—</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label">Speed (MB/s)</span>
+      <span class="stat-value" id="resMBs">—</span>
+    </div>
+  </div>
+
+  <p class="error-msg" id="errorMsg"></p>
+  <button class="reset-btn" id="resetBtn">🔄 Test Again</button>
+</div>
+
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const progressWrap = document.getElementById('progressWrap');
+const progressFill = document.getElementById('progressFill');
+const progressText = document.getElementById('progressText');
+const fileInfo = document.getElementById('fileInfo');
+const results = document.getElementById('results');
+const errorMsg = document.getElementById('errorMsg');
+const resetBtn = document.getElementById('resetBtn');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault(); dropzone.classList.remove('drag-over');
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => { if (fileInput.files.length) uploadFile(fileInput.files[0]); });
+
+resetBtn.addEventListener('click', () => {
+  progressWrap.classList.remove('active');
+  results.classList.remove('active');
+  errorMsg.classList.remove('active');
+  resetBtn.classList.remove('active');
+  progressFill.style.width = '0%';
+  progressText.textContent = '0%';
+  dropzone.style.display = '';
+});
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  if (b < 1073741824) return (b / 1048576).toFixed(2) + ' MB';
+  return (b / 1073741824).toFixed(2) + ' GB';
+}
+
+function uploadFile(file) {
+  dropzone.style.display = 'none';
+  progressWrap.classList.add('active');
+  results.classList.remove('active');
+  errorMsg.classList.remove('active');
+  resetBtn.classList.remove('active');
+  fileInfo.textContent = `${file.name} (${formatBytes(file.size)})`;
+
+  const xhr = new XMLHttpRequest();
+  const startTime = performance.now();
+
+  xhr.upload.addEventListener('progress', (e) => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      progressFill.style.width = pct + '%';
+      const elapsed = (performance.now() - startTime) / 1000;
+      const speedMbps = elapsed > 0 ? ((e.loaded * 8) / (elapsed * 1e6)).toFixed(1) : '—';
+      progressText.textContent = `${pct}% • ${speedMbps} Mbps`;
+    }
+  });
+
+  xhr.addEventListener('load', () => {
+    const elapsed = (performance.now() - startTime) / 1000;
+    try {
+      const data = JSON.parse(xhr.responseText);
+      // Use client-side timing for accuracy (includes full round-trip)
+      const clientSpeedMbps = (file.size * 8) / (elapsed * 1e6);
+      const clientSpeedMBs = file.size / (elapsed * 1e6);
+      document.getElementById('resSize').textContent = formatBytes(file.size);
+      document.getElementById('resTime').textContent = elapsed.toFixed(2) + 's';
+      document.getElementById('resSpeed').textContent = clientSpeedMbps.toFixed(2) + ' Mbps';
+      document.getElementById('resMBs').textContent = clientSpeedMBs.toFixed(2) + ' MB/s';
+      results.classList.add('active');
+    } catch {
+      errorMsg.textContent = 'Server error: ' + xhr.status;
+      errorMsg.classList.add('active');
+    }
+    resetBtn.classList.add('active');
+  });
+
+  xhr.addEventListener('error', () => {
+    errorMsg.textContent = 'Upload failed — network error';
+    errorMsg.classList.add('active');
+    resetBtn.classList.add('active');
+  });
+
+  xhr.open('POST', '/upload');
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+  xhr.send(file);
+}
+</script>
+</body>
+</html>

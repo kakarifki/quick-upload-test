@@ -1,0 +1,9 @@
+services:
+  upload-tester:
+    build: .
+    container_name: upload-tester
+    ports:
+      - "3080:3080"
+    restart: unless-stopped
+    environment:
+      - PORT=3080
